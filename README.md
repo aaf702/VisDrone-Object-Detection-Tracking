@@ -68,8 +68,44 @@ VisDrone-Object-Detection-Tracking/
 ├── detect.py
 ├── track.py
 ├── bytetrack_custom.yaml
-└── ibvs.py
+├── z_ibvs.py
+├── tello_emu.py
+└── requirements-tello.txt
 ```
+
+## Tello target-following emulator
+
+[Watch the live tracking demo](demo/live-tracking-demo.mp4) · [Download the telemetry](demo/live-tracking-telemetry.csv)
+
+The demo streams recorded VisDrone2019-MOT footage (`uav0000182_00000_v`) through the live input. It shows the locked target, the simulated Tello commands, and the hover response when the target is lost. [Footage source](https://github.com/VisDrone/VisDrone-Dataset)
+
+Run these commands from the project folder with Python 3.10–3.12. The synthetic smoke test runs on the standard library and logs a moving target, an occlusion, and recovery under the same track ID.
+
+```sh
+python tello_emu.py --headless
+```
+
+Install the model and display dependencies in your project environment.
+
+```sh
+python -m pip install -r requirements-tello.txt
+```
+
+| Mode | Command | Behavior |
+|---|---|---|
+| Live webcam | `python tello_emu.py --camera 0` | Reads fresh webcam frames and drives the simulated drone while the target moves. |
+| Live simulator feed | `python tello_emu.py --stream "rtsp://127.0.0.1:8554/camera" --target-class Car` | Tracks objects on the simulator's camera stream and applies commands to the local Tello flight model. Replace the example URL with your feed's RTSP or HTTP MJPEG address. |
+| Synthetic demo | `python tello_emu.py` | A moving target and a distractor in a closed-loop scene with simulated detections. |
+| Model-driven simulation | `python tello_emu.py --scene aerial.jpg --target-class Car` | The virtual camera pans and zooms with the drone's position. `best.pt` and ByteTrack infer boxes on every new camera frame. |
+| Video replay | `python tello_emu.py --video test_video.mp4 --target-class Car` | The model reads recorded frames and drives a simulated pose. The recording plays back as captured. |
+
+For the scene mode, use a local drone photo with a detectable object and room around it for the camera to move. The VisDrone2019-DET validation image `0000330_02801_d_0000814.jpg` works with `--target-class Car`. Omit `--target-class` to consider all classes. The emulator acquires the highest-confidence eligible track and keeps its ID until the run ends. Use `--target-id 2` to select a specific ID from a run with the same class filter. During loss, the emulator holds its position until the same ID reappears. [VisDrone dataset](https://github.com/VisDrone/VisDrone-Dataset)
+
+Add `--virtual-camera` to a live source for a closed-loop demo. The simulated drone pans and zooms the incoming frames before inference while the objects in the feed continue to move. With the default live view, the overlay and telemetry show how the simulated pose responds to the camera feed. Live mode keeps the newest frame during inference, uses wall-clock timestamps in telemetry, and ends the simulated flight if the source stops delivering frames. A live MP4 plays the processed frames at the source's reported frame rate.
+
+The overlay shows the selected box, image center, RC channels, and simulated position. Press **Q** or **Esc** to exit. Each run writes CSV telemetry to `tello_telemetry.csv`. Add `--headless --output demo.mp4` to export a recording without opening a window, `--log run.csv` to set the telemetry path, or `--frames 100` to cap the run length.
+
+The controller uses `z_ibvs.py` to center the target and approach a box width of 20% of the image. The adapter maps its output to the Tello channel order of right, forward, up, and yaw. It reverses the project's horizontal sign and increases the forward gain for the emulator. The flight model uses fixed-heading translation and a flat image plane. Commands update a local simulated pose at fixed time steps. [Tello SDK 2.0 guide](https://dl-cdn.ryzerobotics.com/downloads/Tello/Tello%20SDK%202.0%20User%20Guide.pdf)
 
 ## Dataset
 
